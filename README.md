@@ -1,6 +1,6 @@
 # 3D Visual Lab
 
-Interactive 3D visuals for learning technical topics in the browser. Topics so far: the OSI model with TCP/IP, the inside of a desktop PC, and Kerberos.
+Interactive 3D visuals for learning technical topics in the browser. Topics so far: the OSI model with TCP/IP, the inside of a desktop PC, a laptop you take apart, and Kerberos.
 
 Plain HTML, CSS and JavaScript. There is nothing to install or build.
 
@@ -23,6 +23,14 @@ Plain HTML, CSS and JavaScript. There is nothing to install or build.
 | **How it works** | Watch data, power, heat and air move while the PC starts, opens an app or saves a file. |
 | **Build it** | Put the PC together in 13 steps, with the mistakes to avoid. |
 | **Practice** | Find the right part from what it does or how it fails. |
+
+### Laptop
+
+| Tab | What it does |
+| --- | --- |
+| **Take apart** | Starts closed. Turn it all the way around, click the lid to open it, or turn it over, take out the screws and lift out the parts one by one. |
+| **Exploded** | Every layer of the laptop floating above the next. |
+| **Practice** | Find the part behind a real laptop problem. |
 
 ### Kerberos
 
@@ -49,7 +57,7 @@ The page has to come from a local web server. Opening `index.html` directly will
 python -m http.server 8000
 ```
 
-The Cube tab and the Desktop PC and Kerberos topics need a browser with WebGL 2, which current versions of Chrome, Edge, Firefox and Safari have.
+The Cube tab and the Desktop PC, Laptop and Kerberos topics need a browser with WebGL 2, which current versions of Chrome, Edge, Firefox and Safari have.
 
 ## Project layout
 
@@ -67,10 +75,11 @@ visuals/
   index.js            List of every visual
   osi/                The OSI and TCP/IP visuals and their data
   pc/                 The desktop PC: model.js is the shapes, data.js the text
+  laptop/             The laptop: model.js is the shapes, data.js the text
   kerberos/           The dragon: dragon.js is the shapes, data.js the text
 ```
 
-To change the wording, edit `visuals/osi/data.js`, `visuals/osi/cube-data.js`, `visuals/pc/data.js` and `visuals/kerberos/data.js`.
+To change the wording, edit `visuals/osi/data.js`, `visuals/osi/cube-data.js`, `visuals/pc/data.js`, `visuals/laptop/data.js` and `visuals/kerberos/data.js`.
 
 ## Add a visual
 

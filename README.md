@@ -1,10 +1,12 @@
 # 3D Visual Lab
 
-Interactive 3D visuals for learning technical topics in the browser. The first topic is the OSI model and the TCP/IP stack.
+Interactive 3D visuals for learning technical topics in the browser. Topics so far: the OSI model with TCP/IP, the inside of a desktop PC, and Kerberos.
 
 Plain HTML, CSS and JavaScript. There is nothing to install or build.
 
 ## What's inside
+
+### OSI and TCP/IP
 
 | Tab | What it does |
 | --- | --- |
@@ -12,6 +14,28 @@ Plain HTML, CSS and JavaScript. There is nothing to install or build.
 | **Layers** | OSI and TCP/IP side by side, showing which layers match. |
 | **Packet journey** | Follows one web request from laptop to server in 17 steps. |
 | **Practice** | Rebuild a shuffled stack, or sort real things into the right layer. |
+
+### Desktop PC
+
+| Tab | What it does |
+| --- | --- |
+| **Explore** | Take the PC apart, then open any of its 11 parts to see the pieces inside. |
+| **How it works** | Watch data, power, heat and air move while the PC starts, opens an app or saves a file. |
+| **Build it** | Put the PC together in 13 steps, with the mistakes to avoid. |
+| **Practice** | Find the right part from what it does or how it fails. |
+
+### Kerberos
+
+Kerberos as a three-headed dragon. Each head does one check, and each color is a key.
+
+| Tab | What it does |
+| --- | --- |
+| **Guardian** | Open each head, the hoard, the gate and the keys to see what they stand for in Active Directory. |
+| **Tickets** | Follows one sign-in from password to open file share in 12 steps. |
+| **Attacks** | Seven attacks, why they work, how to spot them and how to stop them. |
+| **Be the dragon** | Check visitors one by one. Let them in or breathe fire. |
+
+Switch topics with the title at the top left.
 
 ## Run it
 
@@ -25,7 +49,7 @@ The page has to come from a local web server. Opening `index.html` directly will
 python -m http.server 8000
 ```
 
-The Cube tab needs a browser with WebGL 2, which current versions of Chrome, Edge, Firefox and Safari have.
+The Cube tab and the Desktop PC and Kerberos topics need a browser with WebGL 2, which current versions of Chrome, Edge, Firefox and Safari have.
 
 ## Project layout
 
@@ -35,14 +59,18 @@ core/
   app.js              Tabs, search and loading of visuals
   scene.js            3D engine for simple labeled blocks (CSS)
   blocks.js           3D engine for glossy blocks (WebGL)
+  studio.js           3D engine for detailed scenes (WebGL)
+  viewer.js           Camera, labels and input for studio.js scenes
   ui.js               Shared buttons, sliders and storage
   style.css           Shared styles
 visuals/
   index.js            List of every visual
   osi/                The OSI and TCP/IP visuals and their data
+  pc/                 The desktop PC: model.js is the shapes, data.js the text
+  kerberos/           The dragon: dragon.js is the shapes, data.js the text
 ```
 
-To change the wording, edit `visuals/osi/data.js` and `visuals/osi/cube-data.js`.
+To change the wording, edit `visuals/osi/data.js`, `visuals/osi/cube-data.js`, `visuals/pc/data.js` and `visuals/kerberos/data.js`.
 
 ## Add a visual
 

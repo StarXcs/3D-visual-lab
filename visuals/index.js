@@ -26,6 +26,14 @@ export const topics = [
     ]
   },
   {
+    id: 'laptop', group: 'Hardware', title: 'Laptop',
+    views: [
+      { id: 'explore', title: 'Take apart', about: 'Open the lid, turn it over and take it apart piece by piece', load: () => import('./laptop/explore.js') },
+      { id: 'exploded', title: 'Exploded', about: 'Every layer of a laptop floating above the next', load: () => import('./laptop/exploded.js') },
+      { id: 'practice', title: 'Practice', about: 'Find the part behind a real laptop problem', load: () => import('./laptop/practice.js') }
+    ]
+  },
+  {
     id: 'kerberos', group: 'Security', title: 'Kerberos',
     views: [
       { id: 'guardian', title: 'Guardian', about: 'Meet the three-headed dragon: what each head checks and which key it holds', load: () => import('./kerberos/guardian.js') },

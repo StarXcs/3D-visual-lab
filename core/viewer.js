@@ -18,7 +18,7 @@ export class Viewer {
     const z = (t, l, f) => { const b = el('button', { type: 'button', textContent: t, onclick: () => this.zoom(f) }); b.setAttribute('aria-label', l); return b; };
     this.zoomer = el('div', { className: 'zoomer' }, z('+', 'Zoom in', 1.3), z('−', 'Zoom out', 1 / 1.3));
     stage.append(this.canvas, this.wires, this.tags, this.crumbs, this.zoomer, this.note);
-    this.engine = new Studio(this.canvas); this.ok = !!this.engine.gl; this.S = new Springs(); this.user = 1; this.time = 0; this.items = []; this.flows = []; this.labels = []; this.hover = null; this.pointer = [0, 0];
+    this.engine = new Studio(this.canvas); this.ok = !!this.engine.gl; this.S = new Springs(); this.user = 1; this.time = 0; this.items = []; this.flows = []; this.labels = []; this.hover = null; this.pointer = [0, 0]; this.tilt = [-4, 82]; // how far it can be tipped up and down
     this.look = { time: 0, inside: 0, floor: 0, floorFade: 1, haze: [.3, .1, .05], scan: 99 };
     for (const [n, v, k, c] of [['yaw', 40, 22, 9], ['pitch', 22, 22, 9], ['x', 0, 26, 10], ['y', 20, 26, 10], ['z', 0, 26, 10], ['far', Math.log(330), 24, 9.6], ['hr', .2, 16, 8], ['hg', .07, 16, 8], ['hb', .03, 16, 8]]) this.S.add(n, v, k, c);
     if (!this.ok) this.note.textContent = 'This browser cannot draw the 3D model. The panel still has every detail.';
@@ -50,21 +50,21 @@ export class Viewer {
     const raw = now - this.last, dt = clamp(raw / 1000, .001, .06), S = this.S; this.last = now; if (!calm.matches) this.time += dt; const busy = S.step(dt, now);
     if (!this.engine.gl.isContextLost()) {
       this.engine.resize(); this.pose(dt); const L = this.look; L.time = this.time; L.haze = ['hr', 'hg', 'hb'].map(n => S.get(n) * (this.mood || 1));
-      this.cam = this.engine.camera({ yaw: S.get('yaw'), pitch: S.get('pitch'), x: S.get('x'), y: S.get('y'), z: S.get('z'), dist: Math.exp(S.get('far')) });
+      this.cam = this.engine.camera({ yaw: S.get('yaw'), pitch: S.get('pitch'), x: S.get('x'), y: S.get('y'), z: S.get('z'), dist: Math.exp(S.get('far')), under: this.tilt[0] < -10 ? clamp((4 - S.get('pitch')) / 22, 0, 1) : 0 });
       this.engine.draw(this.cam, L, this.items, this.flows); this.place();
     }
     const live = !calm.matches; if (live) { this.slow = (this.slow ?? 16) * .95 + Math.min(raw, 120) * .05; this.count = (this.count || 0) + 1; if (this.count > 45 && this.slow > 27 && this.engine.scale > .8) { this.engine.scale = Math.max(.8, this.engine.scale * .82); this.count = 0; this.slow = 16; } }
     this.raf = busy || live ? requestAnimationFrame(t => this.tick(t)) : 0;
   }
 
-  // labels: [{ key, text, on, at: () => [x, y, z] }]
+  // labels: [{ key, text, on, at: () => [x, y, z], seen: () => true or false }]. seen is optional and hides a label whose part is out of sight.
   setLabels(list) {
-    if (list.length === this.labels.length && list.every((l, i) => l.key === this.labels[i].key && l.text === this.labels[i].text)) { list.forEach((l, i) => { this.labels[i].on = l.on; this.labels[i].at = l.at; this.labels[i].el.classList.toggle('on', !!l.on); }); return; }
+    if (list.length === this.labels.length && list.every((l, i) => l.key === this.labels[i].key && l.text === this.labels[i].text)) { list.forEach((l, i) => { this.labels[i].on = l.on; this.labels[i].at = l.at; this.labels[i].seen = l.seen; this.labels[i].el.classList.toggle('on', !!l.on); }); return; }
     this.tags.replaceChildren(); this.wires.replaceChildren();
     this.labels = list.map(l => { const b = el('button', { type: 'button', textContent: l.text, className: 'tag' + (l.on ? ' on' : ''), onclick: () => this.onPick(l.key, true) }), line = svg('path'), dot = svg('circle'), g = svg('g'); dot.setAttribute('r', 2.6); g.append(line, dot); this.wires.append(g); this.tags.append(b); return { ...l, el: b, line, dot, g, side: 0 }; });
   }
   place() {
-    const W = this.stage.clientWidth, H = this.stage.clientHeight, L = this.labels; if (!L.length) return;
+    const W = this.stage.clientWidth, H = this.stage.clientHeight, L = this.labels.filter(l => { const on = !l.seen || l.seen(); if (l.shown !== on) { l.shown = on; l.el.hidden = !on; l.g.style.display = on ? '' : 'none'; } return on; }); if (!L.length) return;
     for (const l of L) { [l.x, l.y] = this.engine.project(this.cam, l.at()); l.w ??= l.el.offsetWidth; }
     const mid = L.reduce((s, l) => s + l.x, 0) / L.length, half = Math.ceil(L.length / 2);
     [...L].sort((a, b) => a.x - b.x).forEach((l, i) => { const want = L.length < 5 ? (l.x < W * .5 ? -1 : 1) : i < half ? -1 : 1; if (!l.side || Math.abs(l.x - (L.length < 5 ? W * .5 : mid)) > 40) l.side = want; });
@@ -85,9 +85,9 @@ export class Viewer {
       if (!p) { if (e.pointerType === 'mouse' && !wait) wait = requestAnimationFrame(() => { wait = 0; if (this.dead) return; const k = hit(e)?.part ?? null; if (k !== this.hover) { this.hover = k; c.style.cursor = k ? 'pointer' : ''; this.wake(); } }); return; }
       const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
       if (on.size === 2) { const d = far(); if (gap) this.zoom(d / gap); gap = d; return; } if (moved < 7) return;
-      this.note.remove(); S.to('yaw', S.all.get('yaw').t - dx * .42); S.to('pitch', clamp(S.all.get('pitch').t + dy * .3, -4, 82)); if (calm.matches) S.jump(); this.wake();
+      this.note.remove(); S.to('yaw', S.all.get('yaw').t - dx * .42); S.to('pitch', clamp(S.all.get('pitch').t + dy * .3, ...this.tilt)); if (calm.matches) S.jump(); this.wake();
     };
-    c.onpointerup = c.onpointercancel = e => { e.stopPropagation(); if (!on.delete(e.pointerId) || e.type !== 'pointerup' || moved >= 7) return; this.note.remove(); this.onPick(hit(e)?.part ?? null); };
+    c.onpointerup = c.onpointercancel = e => { e.stopPropagation(); if (!on.delete(e.pointerId) || e.type !== 'pointerup' || moved >= 7) return; this.note.remove(); const h = hit(e); this.onPick(h?.part ?? null, false, h); };
     c.onpointerleave = () => { if (this.hover) { this.hover = null; this.wake(); } };
     c.onwheel = e => { e.stopPropagation(); e.preventDefault(); this.zoom(Math.exp(-e.deltaY * .0013)); };
   }

@@ -5,7 +5,7 @@ import { mat } from './blocks.js';
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 export const glowColor = h => hex(h).map(v => Math.pow(v / 255, 2.2));
 // A material: color, how metallic, how rough, how much it shines by itself, and a surface kind.
-// Kinds: 0 plain, 1 printed text, 2 fine mesh, 3 circuit board, 4 brushed metal, 5 fine circuit board.
+// Kinds: 0 plain, 1 printed text, 2 fine mesh, 3 circuit board, 4 brushed metal, 5 fine circuit board, 6 letters only, without a background.
 export const paint = (color, metal = 0, rough = .5, glow = 0, kind = 0) => ({ c: hex(color), metal, rough, glow, kind });
 const AXES = { x: [[0, 1, 0], [0, 0, 1], [1, 0, 0]], y: [[0, 0, 1], [1, 0, 0], [0, 1, 0]], z: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] };
 const norm = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
@@ -14,6 +14,7 @@ const sub = (a, b) => a.map((v, i) => v - b[i]);
 
 /* ---------- Building shapes ---------- */
 export const words = []; // every text printed on a part, drawn into one sheet
+const ROWS = 48;         // lines on that sheet, two texts to a line
 export class Shape {
   constructor() { this.p = []; this.a = []; this.i = []; this.lo = [1e9, 1e9, 1e9]; this.hi = [-1e9, -1e9, -1e9]; }
   get count() { return this.p.length / 8; }
@@ -130,8 +131,14 @@ export class Shape {
   // Printed text: centre, right direction, up direction, height, and how many heights wide.
   text(t, c, U, V, h, wide, m) {
     let k = words.findIndex(w => w.t === t && w.wide === wide); if (k < 0) { k = words.length; words.push({ t, wide }); }
-    const x0 = k % 2 * .5, y0 = Math.floor(k / 2) / 24, uw = Math.min(wide / 10.667, 1) * .5, w = h * wide / 2, u0 = x0 + .25 - uw / 2, u1 = u0 + uw, v0 = y0, v1 = y0 + 1 / 24;
+    const x0 = k % 2 * .5, y0 = Math.floor(k / 2) / ROWS, uw = Math.min(wide / 10.667, 1) * .5, w = h * wide / 2, u0 = x0 + .25 - uw / 2, u1 = u0 + uw, v0 = y0, v1 = y0 + 1 / ROWS;
     const at = (a, b) => c.map((v, i) => v + U[i] * a + V[i] * b);
+    return this.quad(at(-w, -h / 2), at(w, -h / 2), at(w, h / 2), at(-w, h / 2), { ...m, kind: m.kind === 6 ? 6 : 1 }, [[u0, v1], [u1, v1], [u1, v0], [u0, v0]]);
+  }
+  // One small label out of a set of eight, such as a key legend. It is 1.5 heights wide.
+  glyph(set, i, c, U, V, h, m) {
+    const t = set.join('|'); let k = words.findIndex(w => w.t === t); if (k < 0) { k = words.length; words.push({ t, wide: 12, cells: set }); }
+    const u0 = k % 2 * .5 + i / 16, v0 = Math.floor(k / 2) / ROWS, u1 = u0 + 1 / 16, v1 = v0 + 1 / ROWS, at = (a, b) => c.map((v, q) => v + U[q] * a + V[q] * b), w = h * .75;
     return this.quad(at(-w, -h / 2), at(w, -h / 2), at(w, h / 2), at(-w, h / 2), { ...m, kind: 1 }, [[u0, v1], [u1, v1], [u1, v0], [u0, v0]]);
   }
 }
@@ -179,6 +186,7 @@ void main(){
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; vec3 v = normalize(uEye - vP);
   vec3 base = pow(vCol.rgb, vec3(2.2)); float metal = vMat.x, rough = clamp(vMat.y, .06, 1.), glow = vCol.a; int kind = int(vMat.z * 255. / 30. + .5);
   if (kind == 1) { float ink = texture(uText, vUv).r; base = mix(base, vec3(.86, .9, .93), ink); glow *= ink; metal *= 1. - ink; }
+  else if (kind == 6) { if (texture(uText, vUv).r < .25 + noise(gl_FragCoord.xy) * .5) discard; }
   else if (kind == 2) { vec2 g = vUv / .62; g.x += step(.5, fract(g.y * .5)) * .5; float d = length(fract(g) - .5), f = fwidth(d); base *= mix(.12, 1., mix(smoothstep(.28 - f, .28 + f, d), .6, clamp(f * 1.6, 0., 1.))); }
   else if (kind == 3 || kind == 5) { vec2 g = vUv * (kind == 3 ? 1.7 : 6.); vec2 q = abs(fract(g + sin(floor(g.yx) * 7.3)) - .5); float f = fwidth(g.x), l = (1. - smoothstep(.02, .05 + f, min(q.x, q.y))) * step(.45, fract(sin(dot(floor(g), vec2(12.9, 78.2))) * 4375.5)); base *= 1. + l * 1.3 * clamp(1. - f * 3., 0., 1.); }
   else if (kind == 4) rough = clamp(rough + (fract(sin(floor(vUv.y * 60.) * 91.7) * 437.5) - .5) * .22 * clamp(1. - fwidth(vUv.y) * 30., 0., 1.), .08, 1.);
@@ -292,11 +300,11 @@ export class Studio {
   }
   // The sheet with every printed word.
   print(font) {
-    const gl = this.gl, S = 1536, row = S / 24, c = Object.assign(document.createElement('canvas'), { width: S, height: S }), x = c.getContext('2d');
+    const gl = this.gl, S = 1536, row = 64, c = Object.assign(document.createElement('canvas'), { width: S, height: row * ROWS }), x = c.getContext('2d');
     x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    words.forEach((w, k) => { x.font = `600 ${row * .74}px ${font}`; const max = row * w.wide * .94, wd = x.measureText(w.t).width, s = Math.min(1, max / wd); x.save(); x.translate((k % 2 * .5 + .25) * S, (Math.floor(k / 2) + .53) * row); x.scale(s, s); x.fillText(w.t, 0, 0); x.restore(); });
+    words.forEach((w, k) => { x.font = `600 ${row * .74}px ${font}`; if (w.cells) return w.cells.forEach((t, i) => { x.save(); x.translate((k % 2 * .5 + (i + .5) / 16) * S, (Math.floor(k / 2) + .53) * row); const s = Math.min(1, 88 / x.measureText(t).width); x.scale(s, s); x.fillText(t, 0, 0); x.restore(); }); const max = row * w.wide * .94, wd = x.measureText(w.t).width, s = Math.min(1, max / wd); x.save(); x.translate((k % 2 * .5 + .25) * S, (Math.floor(k / 2) + .53) * row); x.scale(s, s); x.fillText(w.t, 0, 0); x.restore(); });
     if (this.sheet) gl.deleteTexture(this.sheet);
-    this.sheet = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.sheet); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D);
+    this.sheet = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.sheet); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const ext = gl.getExtension('EXT_texture_filter_anisotropic'); if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, 8);
   }
   #targets(w, h) {
@@ -312,17 +320,18 @@ export class Studio {
     T.bs = [[w >> 2, h >> 2], [w >> 2, h >> 2], [w >> 3, h >> 3], [w >> 3, h >> 3]].map(s => s.map(v => Math.max(v, 2))); T.b = T.bs.map(s => this.#texture(...s, ...rgba)); T.fb = T.b.map(buf);
   }
   distance(w, h) { return Math.max(h, w * this.canvas.clientHeight / (this.canvas.clientWidth || 1)) / (2 * Math.tan(FOV / 2)); }
-  camera({ yaw, pitch, x, y, z, dist }) {
+  // under (0 to 1) moves the light below, for models you can look at from underneath.
+  camera({ yaw, pitch, x, y, z, dist, under = 0 }) {
     const a = yaw * Math.PI / 180, b = pitch * Math.PI / 180, back = [Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)], right = [Math.cos(a), 0, -Math.sin(a)], up = cross(back, right);
     const eye = [x + back[0] * dist, y + back[1] * dist, z + back[2] * dist], dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
     const view = new Float32Array([right[0], up[0], back[0], 0, right[1], up[1], back[1], 0, right[2], up[2], back[2], 0, -dot(right, eye), -dot(up, eye), -dot(back, eye), 1]);
     const f = 1 / Math.tan(FOV / 2), asp = (this.canvas.clientWidth || 1) / (this.canvas.clientHeight || 1), n = Math.max(dist * .06, .5), F = dist * 3 + 260;
     const vp = mat.mul(new Float32Array([f / asp, 0, 0, 0, 0, f, 0, 0, 0, 0, (F + n) / (n - F), -1, 0, 0, 2 * F * n / (n - F), 0]), view);
     // The key light turns with the camera, like a product on a turntable.
-    const c = Math.cos(a), s = Math.sin(a), l = norm([-.46, .8, .62]), sun = [l[0] * c + l[2] * s, l[1], -l[0] * s + l[2] * c], R = Math.min(Math.max(dist * Math.tan(FOV / 2) * 1.9, 9), 78);
+    const c = Math.cos(a), s = Math.sin(a), up1 = 1 - 2 * under, l = norm([-.46, .8 * up1 || .001, .62]), sun = [l[0] * c + l[2] * s, l[1], -l[0] * s + l[2] * c], R = Math.min(Math.max(dist * Math.tan(FOV / 2) * 1.9, 9), 78);
     const lr = norm(cross([0, 1, 0], sun)), lu = cross(sun, lr), at = [x, y, z], t = [lr, lu, sun].map(v => -dot(v, at)), D = 120;
     const light = new Float32Array([lr[0] / R, lu[0] / R, -sun[0] / D, 0, lr[1] / R, lu[1] / R, -sun[1] / D, 0, lr[2] / R, lu[2] / R, -sun[2] / D, 0, t[0] / R, t[1] / R, -t[2] / D, 1]);
-    return { eye, vp, sun, light, spin: new Float32Array([c, 0, s, 0, 1, 0, -s, 0, c]) };
+    return { eye, vp, sun, light, spin: new Float32Array([c, 0, s, 0, up1, 0, -s, 0, c]) };
   }
   project(cam, p) { const m = cam.vp, w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15]; return [((m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w * .5 + .5) * this.canvas.clientWidth, (.5 - (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w * .5) * this.canvas.clientHeight]; }
   resize() { const c = this.canvas, w = Math.round(c.clientWidth * this.scale), h = Math.round(c.clientHeight * this.scale); if (w && h && (c.width !== w || c.height !== h)) { c.width = w; c.height = h; } }
@@ -366,7 +375,7 @@ export class Studio {
     const gl = this.gl; if (!this.T) return -1; const x = Math.round(px * this.canvas.width / this.canvas.clientWidth), y = Math.round(this.canvas.height - py * this.canvas.height / this.canvas.clientHeight), u = this.P.flat.u, out = new Uint8Array(4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.T.idBuf); gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.enable(gl.SCISSOR_TEST); gl.scissor(x, y, 1, 1); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     gl.useProgram(this.P.flat.p); gl.uniformMatrix4fv(u.uVP, false, cam.vp);
-    items.forEach((it, i) => { if (it.glass || !it.hit) return; gl.uniform3f(u.uId, (i + 1 & 255) / 255, (i + 1 >> 8) / 255, 0); gl.uniformMatrix4fv(u.uM, false, it.m); gl.bindVertexArray(it.mesh.vao); gl.drawElements(gl.TRIANGLES, it.mesh.count, gl.UNSIGNED_INT, 0); });
+    items.forEach((it, i) => { if (it.glass || !it.hit) return; gl.uniform3f(u.uId, (i + 1 & 255) / 255, (i + 1 >> 8) / 255, 0); gl.uniformMatrix4fv(u.uM, false, it.m); const q = it.pad || it.mesh; gl.bindVertexArray(q.vao); gl.drawElements(gl.TRIANGLES, q.count, gl.UNSIGNED_INT, 0); });
     gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, out); gl.disable(gl.SCISSOR_TEST); return out[0] + out[1] * 256 - 1;
   }
 }

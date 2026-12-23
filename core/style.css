@@ -156,3 +156,7 @@ dialog::backdrop{background:#000000a6}
 .verdict button{min-height:52px;border-radius:8px;font:600 22px/1 var(--head);color:#fff;background:#1d6b4f}.verdict button:last-child{background:#a8261c}
 .sees{margin-top:14px}#panel .sees dt,#panel .sees dd{padding:9px 0}
 .locks li{grid-template-columns:64px minmax(0,1fr)}
+
+/* Laptop */
+.play.grow{flex:1 1 0;overflow-x:auto;scrollbar-width:none}.play.grow button{flex:none}
+.facts.two{grid-template-columns:repeat(2,minmax(0,1fr))}

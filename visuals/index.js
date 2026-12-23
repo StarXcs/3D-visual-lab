@@ -15,5 +15,23 @@ export const topics = [
       { id: 'journey', title: 'Packet journey', about: 'Follow a web request from laptop to server', load: () => import('./osi/journey.js') },
       { id: 'practice', title: 'Practice', about: 'Rebuild the stack, then sort real things into layers', load: () => import('./osi/practice.js') }
     ]
+  },
+  {
+    id: 'pc', group: 'Hardware', title: 'Desktop PC',
+    views: [
+      { id: 'explore', title: 'Explore', about: 'Take a PC apart, open each part and see what is inside', load: () => import('./pc/explore.js') },
+      { id: 'works', title: 'How it works', about: 'Watch data, power and air move when you press power or open an app', load: () => import('./pc/works.js') },
+      { id: 'build', title: 'Build it', about: 'Put a PC together in 13 steps, with the mistakes to avoid', load: () => import('./pc/build.js') },
+      { id: 'practice', title: 'Practice', about: 'Find the right part from what it does or how it fails', load: () => import('./pc/practice.js') }
+    ]
+  },
+  {
+    id: 'kerberos', group: 'Security', title: 'Kerberos',
+    views: [
+      { id: 'guardian', title: 'Guardian', about: 'Meet the three-headed dragon: what each head checks and which key it holds', load: () => import('./kerberos/guardian.js') },
+      { id: 'tickets', title: 'Tickets', about: 'Follow one sign-in from password to open gate, step by step', load: () => import('./kerberos/tickets.js') },
+      { id: 'attacks', title: 'Attacks', about: 'Seven Kerberos attacks, how to spot them and how to stop them', load: () => import('./kerberos/attacks.js') },
+      { id: 'practice', title: 'Be the dragon', about: 'Tickets arrive. Let them in or breathe fire', load: () => import('./kerberos/practice.js') }
+    ]
   }
 ];
